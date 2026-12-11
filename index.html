@@ -242,6 +242,12 @@
                 font-size: 1.2em;
             }
         }
+
+        .station { display:flex; gap:10px; align-items:center; padding:12px 0; border-bottom:1px solid rgba(255,255,255,.12); }
+        .station b { min-width:110px; }
+        .station input { flex:1; padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,.3); background:rgba(0,0,0,.25); color:inherit; font-size:1em; min-width:0; }
+        .station button { padding:10px 16px; border-radius:8px; border:0; background:#2d6cdf; color:#fff; font-size:1em; cursor:pointer; }
+        .station .ok { color:#7CFC9A; min-width:20px; }
     </style>
 </head>
 <body>
@@ -252,6 +258,7 @@
         <div class="tabs">
             <div class="tab active" onclick="switchTab('today')">📅 Oggi</div>
             <div class="tab" onclick="switchTab('global')">🌍 Globale</div>
+            <div class="tab" onclick="switchTab('players')">🥽 Giocatori</div>
         </div>
 
         <div class="scoreboard">
@@ -287,6 +294,13 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Giocatori: nome per ogni visore -->
+            <div id="playersSection" class="scoreboard-section">
+                <div class="section-title">🥽 Chi gioca adesso</div>
+                <div class="today-date">Scegli il nome per ogni visore: vale dalla partita successiva e viene salvato con il punteggio.</div>
+                <div id="stations"></div>
+            </div>
         </div>
 
         <div class="refresh-info">
@@ -316,6 +330,39 @@
             const today = getTodayDate();
             return scores.filter(score => score.date === today);
         }
+
+
+        // ---- Giocatori per postazione ----
+        const STATIONS = 4;
+        async function loadStations() {
+            const box = document.getElementById('stations');
+            let names = {};
+            try {
+                const r = await fetch(SB_URL + '/rest/v1/breccia_players?select=station,name', { headers: { apikey: SB_KEY } });
+                if (r.ok) (await r.json()).forEach(x => names[x.station] = x.name);
+            } catch (e) {}
+            if (box.dataset.built) { // aggiorna solo i campi non in modifica
+                for (let i = 1; i <= STATIONS; i++) { const el = document.getElementById('st' + i); if (el && document.activeElement !== el && names[i]) el.value = names[i]; }
+                return;
+            }
+            box.dataset.built = '1';
+            box.innerHTML = Array.from({length: STATIONS}, (_, k) => k + 1).map(i =>
+                '<div class="station"><b>Postazione ' + i + '</b><input id="st' + i + '" maxlength="16" placeholder="Nome giocatore" value="' + esc(names[i] || '') + '">' +
+                '<button onclick="saveStation(' + i + ')">Salva</button><span class="ok" id="ok' + i + '"></span></div>').join('');
+        }
+        async function saveStation(i) {
+            const el = document.getElementById('st' + i), ok = document.getElementById('ok' + i);
+            const name = el.value.trim().slice(0, 16);
+            if (name.length < 2) { ok.textContent = '✗'; return; }
+            const r = await fetch(SB_URL + '/rest/v1/breccia_players?on_conflict=station', {
+                method: 'POST',
+                headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+                body: JSON.stringify({ station: i, name: name, updated_at: new Date().toISOString() })
+            });
+            ok.textContent = r.ok ? '✓' : '✗';
+            if (r.ok) setTimeout(() => ok.textContent = '', 2500);
+        }
+        window.addEventListener('load', () => { loadStations(); setInterval(loadStations, 10000); });
 
         const SB_URL = 'https://zlqfujpqrdgvmwdjlhgw.supabase.co';
         const SB_KEY = 'sb_publishable_NBzEGOBQX-QNPCjxwGGzHA_ZZWy5qOB'; // chiave pubblica: solo lettura (RLS)
@@ -349,11 +396,8 @@
 
             // Aggiorna le sezioni
             document.querySelectorAll('.scoreboard-section').forEach(s => s.classList.remove('active'));
-            if (tab === 'today') {
-                document.getElementById('todaySection').classList.add('active');
-            } else {
-                document.getElementById('globalSection').classList.add('active');
-            }
+            const id = { today: 'todaySection', global: 'globalSection', players: 'playersSection' }[tab];
+            document.getElementById(id).classList.add('active');
         }
 
         // Renderizza una lista di punteggi
