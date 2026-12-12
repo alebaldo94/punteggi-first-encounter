@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Breccia - Master musica</title>
+<style>
+  body { font-family: system-ui, sans-serif; background:#0a1024; color:#e8eefc; margin:0; padding:20px; }
+  .wrap { max-width:760px; margin:0 auto; }
+  h1 { margin:0 0 4px; } .sub { opacity:.7; margin-bottom:18px; }
+  .bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:14px 0; }
+  button { padding:10px 16px; border:0; border-radius:8px; background:#2d6cdf; color:#fff; font-size:1em; cursor:pointer; }
+  button.red { background:#c0392b; } button.gray { background:#445; }
+  .song { display:flex; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid rgba(255,255,255,.1); }
+  .song.now { background:rgba(255,211,107,.12); border-radius:8px; }
+  .song label { flex:1; cursor:pointer; } .song small { opacity:.6; }
+  .song button { padding:4px 10px; background:#334; }
+  #stato { padding:12px; border-radius:8px; background:rgba(255,255,255,.07); margin-bottom:10px; }
+  input[type=range] { width:180px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎄 Breccia — Master musica</h1>
+  <div class="sub">Le canzoni selezionate suonano in sequenza e in sincrono su tutti i visori.</div>
+  <div id="stato">Caricamento…</div>
+  <div class="bar">
+    <button onclick="avvia()">▶ Avvia / applica playlist</button>
+    <button class="gray" onclick="prossima()">⏭ Prossima</button>
+    <button class="red" onclick="stop()">⏹ Ferma tutti</button>
+    <span>Volume <input id="vol" type="range" min="5" max="100" value="45" oninput="volLabel.textContent=this.value"> <b id="volLabel">45</b>%</span>
+  </div>
+  <div class="bar"><button class="gray" onclick="tutte(true)">Seleziona tutte</button><button class="gray" onclick="tutte(false)">Deseleziona tutte</button></div>
+  <div id="lista"></div>
+</div>
+<script>
+const SB_URL = 'https://zlqfujpqrdgvmwdjlhgw.supabase.co';
+const SB_KEY = 'sb_publishable_NBzEGOBQX-QNPCjxwGGzHA_ZZWy5qOB';
+const H = { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' };
+// nome = nome del brano nell'app; durata in secondi
+const SONGS = [
+  ['Tradizionale - Jingle Bells', 169.3], ['Wham! - Last Christmas', 278.4], ['Mariah Carey - All I Want For Christmas Is You', 241.7],
+  ['Adriano Celentano - Bianco Natale', 180.0], ['Il Volo - White Christmas', 209.8], ['Alicia - A Natale puoi', 201.1],
+  ['Barnsley Youth Choir - O Holy Night', 257.8], ['Tradizionale - Tu scendi dalle stelle', 191.6], ['Sconosciuto - È Natale in tutti noi', 122.6],
+  ['A Christmas Magic - Risveglio', 130.2], ['Snowfall on Empty Streets (Piano Jingle Bells)', 191.0], ['Xmas_Christmas_Song_Loop', 36.2]
+];
+const dur = n => (SONGS.find(s => s[0] === n) || [0, 0])[1];
+let state = null;      // riga corrente su Supabase
+let order = SONGS.map(s => s[0]);   // ordine mostrato
+let sel = new Set();
+
+const fmt = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function carica() {
+  const r = await fetch(SB_URL + '/rest/v1/breccia_settings?id=eq.1&select=*', { headers: H });
+  state = (await r.json())[0] || null;
+  if (state && !carica.fatto) {
+    carica.fatto = true;
+    const pl = state.playlist ? state.playlist.split('|') : [];
+    sel = new Set(pl);
+    order = [...pl, ...SONGS.map(s => s[0]).filter(n => !pl.includes(n))];
+    document.getElementById('vol').value = Math.round((state.volume || .45) * 100);
+    document.getElementById('volLabel').textContent = document.getElementById('vol').value;
+  }
+  disegna();
+}
+
+function corrente() {
+  if (!state || !state.playing || !state.playlist) return null;
+  const pl = state.playlist.split('|').filter(n => dur(n) > 0);
+  const tot = pl.reduce((a, n) => a + dur(n), 0); if (!tot) return null;
+  let pos = ((Date.now() - new Date(state.started_at).getTime()) / 1000) % tot; if (pos < 0) pos = 0;
+  for (const n of pl) { if (pos < dur(n)) return { nome: n, pos, resta: dur(n) - pos }; pos -= dur(n); }
+  return null;
+}
+
+function disegna() {
+  const c = corrente();
+  document.getElementById('stato').innerHTML = !state ? 'Nessuna impostazione ancora salvata.' :
+    (state.playing ? (c ? '▶ In riproduzione: <b>' + esc(c.nome) + '</b> (' + fmt(c.pos) + ' / ' + fmt(dur(c.nome)) + ')' : '▶ Attivo, playlist vuota') : '⏹ Fermo: i visori non suonano') +
+    ' &middot; ' + (state.playlist ? state.playlist.split('|').length : 0) + ' brani';
+  document.getElementById('lista').innerHTML = order.map((n, i) =>
+    '<div class="song' + (c && c.nome === n ? ' now' : '') + '"><input type="checkbox" id="c' + i + '" ' + (sel.has(n) ? 'checked' : '') + ' onchange="tog(' + i + ')">' +
+    '<label for="c' + i + '">' + esc(n) + ' <small>' + fmt(dur(n)) + '</small></label>' +
+    '<button onclick="su(' + i + ')">▲</button><button onclick="giu(' + i + ')">▼</button><button onclick="suonaOra(' + i + ')">▶ ora</button></div>').join('');
+}
+function tog(i) { const n = order[i]; sel.has(n) ? sel.delete(n) : sel.add(n); }
+function tutte(v) { sel = v ? new Set(order) : new Set(); disegna(); }
+function su(i) { if (i > 0) { [order[i-1], order[i]] = [order[i], order[i-1]]; disegna(); } }
+function giu(i) { if (i < order.length - 1) { [order[i+1], order[i]] = [order[i], order[i+1]]; disegna(); } }
+
+async function salva(patch) {
+  const body = Object.assign({ id: 1, updated_at: new Date().toISOString() }, patch);
+  const r = await fetch(SB_URL + '/rest/v1/breccia_settings?on_conflict=id', { method: 'POST', headers: Object.assign({ Prefer: 'resolution=merge-duplicates,return=representation' }, H), body: JSON.stringify(body) });
+  if (!r.ok) { alert('Salvataggio non riuscito: ' + r.status); return; }
+  state = (await r.json())[0]; disegna();
+}
+const volume = () => (+document.getElementById('vol').value) / 100;
+const lista = () => order.filter(n => sel.has(n));
+function avvia() { const l = lista(); if (!l.length) { alert('Seleziona almeno un brano'); return; } salva({ playing: true, playlist: l.join('|'), started_at: new Date().toISOString(), volume: volume() }); }
+function stop() { salva({ playing: false, volume: volume() }); }
+function suonaOra(i) { // parte da questo brano, poi gli altri selezionati
+  const n = order[i]; sel.add(n);
+  const l = [n, ...lista().filter(x => x !== n)];
+  salva({ playing: true, playlist: l.join('|'), started_at: new Date().toISOString(), volume: volume() });
+}
+function prossima() {
+  const c = corrente(); if (!c || !state) return;
+  const pl = state.playlist.split('|').filter(n => dur(n) > 0);
+  const i = pl.indexOf(c.nome); let inizio = 0; for (let k = 0; k <= i; k++) inizio += dur(pl[k]);   // inizio del brano successivo
+  const tot = pl.reduce((a, n) => a + dur(n), 0);
+  salva({ started_at: new Date(Date.now() - (inizio % tot) * 1000).toISOString() });
+}
+document.getElementById('vol').addEventListener('change', () => { if (state) salva({ volume: volume() }); });
+carica(); setInterval(carica, 3000);
+</script>
+</body>
+</html>
