@@ -248,6 +248,15 @@
         .station input { flex:1; padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,.3); background:rgba(0,0,0,.25); color:inherit; font-size:1em; min-width:0; }
         .station button { padding:10px 16px; border-radius:8px; border:0; background:#2d6cdf; color:#fff; font-size:1em; cursor:pointer; }
         .station .ok { color:#7CFC9A; min-width:20px; }
+
+        .lv { display:grid; grid-template-columns: 1fr auto; gap:4px 12px; padding:14px 0; border-bottom:1px solid rgba(255,255,255,.12); }
+        .lv .n { font-size:1.15em; font-weight:bold; }
+        .lv .p { font-size:1.6em; font-weight:bold; text-align:right; }
+        .lv .m { opacity:.85; font-size:.9em; }
+        .lv .t { text-align:right; opacity:.85; font-size:.9em; }
+        .lv.off { opacity:.45; }
+        .dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:#777; margin-right:8px; }
+        .lv:not(.off) .dot { background:#ff3b3b; box-shadow:0 0 8px #ff3b3b; }
     </style>
 </head>
 <body>
@@ -256,14 +265,22 @@
         <div class="subtitle">Classifica Punteggi VR</div>
 
         <div class="tabs">
-            <div class="tab active" onclick="switchTab('today')">📅 Oggi</div>
+            <div class="tab active" onclick="switchTab('live')">🔴 In gioco</div>
+            <div class="tab" onclick="switchTab('today')">📅 Oggi</div>
             <div class="tab" onclick="switchTab('global')">🌍 Globale</div>
             <div class="tab" onclick="switchTab('players')">🥽 Giocatori</div>
         </div>
 
         <div class="scoreboard">
+            <!-- In gioco adesso -->
+            <div id="liveSection" class="scoreboard-section active">
+                <div class="section-title">🔴 In gioco adesso</div>
+                <div class="today-date">Aggiornamento ogni 2 secondi</div>
+                <div id="liveList"></div>
+            </div>
+
             <!-- Classifica di Oggi -->
-            <div id="todaySection" class="scoreboard-section active">
+            <div id="todaySection" class="scoreboard-section">
                 <div class="section-title">🏆 Classifica di Oggi</div>
                 <div class="today-date" id="todayDate"></div>
                 <div class="scoreboard-header">
@@ -310,7 +327,7 @@
 
     <script>
         let scores = [];
-        let currentTab = 'today';
+        let currentTab = 'live';
 
         // Ottieni la data di oggi in formato YYYY-MM-DD
         function getTodayDate() {
@@ -332,8 +349,32 @@
         }
 
 
+
+        // ---- In gioco adesso ----
+        async function loadLive() {
+            const box = document.getElementById('liveList');
+            try {
+                const r = await fetch(SB_URL + '/rest/v1/breccia_players?select=station,name,playing,live_score,live_streak,live_multiplier,time_left,best_streak,live_at&order=station.asc', { headers: { apikey: SB_KEY } });
+                if (!r.ok) throw new Error(r.status);
+                const rows = await r.json();
+                const now = Date.now();
+                const m = rows.find(x => x.station === 5);
+                const rm = document.getElementById('row5');
+                if (rm) rm.style.display = (m && m.playing && (now - new Date(m.live_at).getTime()) < 12000) ? 'flex' : 'none';
+                box.innerHTML = rows.filter(x => x.station !== 5 || (x.playing && (now - new Date(x.live_at).getTime()) < 12000)).map(x => {
+                    const fresh = x.playing && (now - new Date(x.live_at).getTime()) < 12000;
+                    return '<div class="lv' + (fresh ? '' : ' off') + '"><div class="n"><span class="dot"></span>' + esc(x.name) + ' <small>(postazione ' + x.station + ')</small></div>' +
+                        '<div class="p">' + (fresh || x.live_score ? x.live_score : 0) + '</div>' +
+                        '<div class="m">' + (fresh ? 'in gioco' : 'ultima partita') + ' &middot; serie massima <b>' + x.best_streak + '</b> &middot; ora x' + (fresh ? x.live_multiplier : '-') + '</div>' +
+                        '<div class="t">' + (fresh ? 'tempo ' + x.time_left + ' s' : '') + '</div></div>';
+                }).join('') || '<div class="empty-state">Nessuna postazione configurata.</div>';
+            } catch (e) { box.innerHTML = '<div class="empty-state">Connessione non disponibile.</div>'; }
+        }
+        window.addEventListener('load', () => { loadLive(); setInterval(loadLive, 2000); });
+
         // ---- Giocatori per postazione ----
-        const STATIONS = 4;
+        const STATIONS = 5;   // 5 = Quest 2 master, visibile solo se attivo
+        let masterActive = false;
         async function loadStations() {
             const box = document.getElementById('stations');
             let names = {};
@@ -347,7 +388,7 @@
             }
             box.dataset.built = '1';
             box.innerHTML = Array.from({length: STATIONS}, (_, k) => k + 1).map(i =>
-                '<div class="station"><b>Postazione ' + i + '</b><input id="st' + i + '" maxlength="16" placeholder="Nome giocatore" value="' + esc(names[i] || '') + '">' +
+                '<div class="station" id="row' + i + '"' + (i === 5 ? ' style="display:none"' : '') + '><b>' + (i === 5 ? 'Master' : 'Postazione ' + i) + '</b><input id="st' + i + '" maxlength="16" placeholder="Nome giocatore" value="' + esc(names[i] || '') + '">' +
                 '<button onclick="saveStation(' + i + ')">Salva</button><span class="ok" id="ok' + i + '"></span></div>').join('');
         }
         async function saveStation(i) {
@@ -396,7 +437,7 @@
 
             // Aggiorna le sezioni
             document.querySelectorAll('.scoreboard-section').forEach(s => s.classList.remove('active'));
-            const id = { today: 'todaySection', global: 'globalSection', players: 'playersSection' }[tab];
+            const id = { live: 'liveSection', today: 'todaySection', global: 'globalSection', players: 'playersSection' }[tab];
             document.getElementById(id).classList.add('active');
         }
 
