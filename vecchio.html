@@ -597,12 +597,12 @@
             const scoresJSON = JSON.stringify(scores, null, 4);
 
             // Template HTML della pagina client con dati incorporati
-            const clientHTML = '<!DOCTYPE html>\n' +
-'<html lang="it">\n' +
-'<head>\n' +
-'    <meta charset="UTF-8">\n' +
-'    <meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
-'    <title>First Encounter - Classifica del ' + formattedDate + '</title>\n' +
+            const clientHTML = `<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>First Encounter - Classifica del ${formattedDate}</title>
     <style>
         * {
             margin: 0;
@@ -898,7 +898,7 @@
 
         // Carica i punteggi all'avvio
         renderScores();
-    </script>
+    <\/script>
 </body>
 </html>`;
 
@@ -907,7 +907,7 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = \`first-encounter-classifica-\${today}.html\`;
+            a.download = `first-encounter-classifica-${today}.html`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
