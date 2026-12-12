@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Proloco Christmas - Classifica</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 50%, #0f1428 100%);
+            color: #00ffff;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background:
+                repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0, 255, 255, 0.03) 2px, rgba(0, 255, 255, 0.03) 4px),
+                repeating-linear-gradient(90deg, transparent, transparent 2px, rgba(0, 255, 255, 0.03) 2px, rgba(0, 255, 255, 0.03) 4px);
+            pointer-events: none;
+            animation: scanline 8s linear infinite;
+        }
+
+        @keyframes scanline {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(100%); }
+        }
+
+        .container {
+            background: rgba(10, 14, 39, 0.8);
+            border: 2px solid #00ffff;
+            border-radius: 15px;
+            padding: 30px;
+            max-width: 800px;
+            width: 100%;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.5),
+                        inset 0 0 20px rgba(0, 255, 255, 0.1);
+            position: relative;
+            z-index: 1;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px #00ffff, 0 0 30px #00ffff;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { text-shadow: 0 0 10px #00ffff, 0 0 20px #00ffff; }
+            to { text-shadow: 0 0 20px #00ffff, 0 0 40px #00ffff, 0 0 50px #00ffff; }
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #00cccc;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .back-button-container {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 12px 25px;
+            background: linear-gradient(135deg, #00ffff 0%, #00cccc 100%);
+            border: none;
+            border-radius: 5px;
+            color: #0a0e27;
+            font-family: 'Courier New', monospace;
+            font-size: 1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+        }
+
+        button:hover {
+            background: linear-gradient(135deg, #00cccc 0%, #009999 100%);
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.7);
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .scoreboard {
+            margin-top: 20px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            justify-content: center;
+        }
+
+        .tab {
+            padding: 12px 30px;
+            background: rgba(0, 255, 255, 0.1);
+            border: 2px solid #00cccc;
+            border-radius: 5px;
+            color: #00cccc;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .tab:hover {
+            background: rgba(0, 255, 255, 0.2);
+            border-color: #00ffff;
+        }
+
+        .tab.active {
+            background: linear-gradient(135deg, #00ffff 0%, #00cccc 100%);
+            color: #0a0e27;
+            border-color: #00ffff;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.5);
+        }
+
+        .scoreboard-section {
+            display: none;
+        }
+
+        .scoreboard-section.active {
+            display: block;
+        }
+
+        .section-title {
+            text-align: center;
+            font-size: 1.5em;
+            margin-bottom: 15px;
+            color: #00ffff;
+            text-shadow: 0 0 10px #00ffff;
+        }
+
+        .today-date {
+            text-align: center;
+            color: #00cccc;
+            margin-bottom: 15px;
+            font-size: 0.9em;
+        }
+
+        .scoreboard-header {
+            display: grid;
+            grid-template-columns: 80px 1fr 150px;
+            padding: 10px;
+            background: rgba(0, 255, 255, 0.1);
+            border-radius: 5px;
+            margin-bottom: 10px;
+            font-weight: bold;
+            border: 1px solid #00ffff;
+        }
+
+        .score-item {
+            display: grid;
+            grid-template-columns: 80px 1fr 150px;
+            padding: 15px 10px;
+            background: rgba(0, 255, 255, 0.03);
+            border: 1px solid #00cccc;
+            border-radius: 5px;
+            margin-bottom: 8px;
+            transition: all 0.3s;
+        }
+
+        .score-item:hover {
+            background: rgba(0, 255, 255, 0.1);
+            border-color: #00ffff;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.3);
+        }
+
+        .position {
+            font-size: 1.5em;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .position-1 { color: #ffd700; text-shadow: 0 0 10px #ffd700; }
+        .position-2 { color: #c0c0c0; text-shadow: 0 0 10px #c0c0c0; }
+        .position-3 { color: #cd7f32; text-shadow: 0 0 10px #cd7f32; }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #006666;
+            font-size: 1.2em;
+        }
+
+        .refresh-info {
+            text-align: center;
+            color: #00cccc;
+            margin-top: 20px;
+            font-size: 0.9em;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.6; }
+            50% { opacity: 1; }
+        }
+
+        @media (max-width: 600px) {
+            h1 { font-size: 1.8em; }
+            .scoreboard-header,
+            .score-item {
+                grid-template-columns: 60px 1fr 120px;
+                font-size: 0.9em;
+            }
+            .tabs {
+                flex-direction: row;
+                width: 100%;
+            }
+            .tab {
+                flex: 1;
+                padding: 10px 15px;
+                font-size: 0.9em;
+            }
+            .section-title {
+                font-size: 1.2em;
+            }
+        }
+
+        .station { display:flex; gap:10px; align-items:center; padding:12px 0; border-bottom:1px solid rgba(255,255,255,.12); }
+        .station b { min-width:110px; }
+        .station input { flex:1; padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,.3); background:rgba(0,0,0,.25); color:inherit; font-size:1em; min-width:0; }
+        .station button { padding:10px 16px; border-radius:8px; border:0; background:#2d6cdf; color:#fff; font-size:1em; cursor:pointer; }
+        .station .ok { color:#7CFC9A; min-width:20px; }
+
+        .lv { display:grid; grid-template-columns: 1fr auto; gap:4px 12px; padding:14px 0; border-bottom:1px solid rgba(255,255,255,.12); }
+        .lv .n { font-size:1.15em; font-weight:bold; }
+        .lv .p { font-size:1.6em; font-weight:bold; text-align:right; }
+        .lv .m { opacity:.85; font-size:.9em; }
+        .lv .t { text-align:right; opacity:.85; font-size:.9em; }
+        .lv.off { opacity:.45; }
+        .dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:#777; margin-right:8px; }
+        .lv:not(.off) .dot { background:#ff3b3b; box-shadow:0 0 8px #ff3b3b; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 PROLOCO CHRISTMAS</h1>
+        <div class="subtitle">Classifica Punteggi VR · Proloco</div>
+
+        <div class="tabs">
+            <div class="tab active" onclick="switchTab('live')">🔴 In gioco</div>
+            <div class="tab" onclick="switchTab('today')">📅 Oggi</div>
+            <div class="tab" onclick="switchTab('global')">🌍 Globale</div>
+            <div class="tab" onclick="switchTab('players')">🥽 Giocatori</div>
+        </div>
+
+        <div class="scoreboard">
+            <!-- In gioco adesso -->
+            <div id="liveSection" class="scoreboard-section active">
+                <div class="section-title">🔴 In gioco adesso</div>
+                <div class="today-date">Aggiornamento ogni 2 secondi</div>
+                <div id="liveList"></div>
+            </div>
+
+            <!-- Classifica di Oggi -->
+            <div id="todaySection" class="scoreboard-section">
+                <div class="section-title">🏆 Classifica di Oggi</div>
+                <div class="today-date" id="todayDate"></div>
+                <div class="scoreboard-header">
+                    <div>Pos.</div>
+                    <div>Nome</div>
+                    <div>Punteggio</div>
+                </div>
+                <div id="todayScoreList">
+                    <div class="empty-state">
+                        Nessun punteggio registrato oggi.<br>
+                        🚀
+                    </div>
+                </div>
+            </div>
+
+            <!-- Classifica Globale -->
+            <div id="globalSection" class="scoreboard-section">
+                <div class="section-title">🌟 Classifica Globale</div>
+                <div class="scoreboard-header">
+                    <div>Pos.</div>
+                    <div>Nome</div>
+                    <div>Punteggio</div>
+                </div>
+                <div id="globalScoreList">
+                    <div class="empty-state">
+                        Nessun punteggio registrato.<br>
+                        🚀
+                    </div>
+                </div>
+            </div>
+
+            <!-- Giocatori: nome per ogni visore -->
+            <div id="playersSection" class="scoreboard-section">
+                <div class="section-title">🥽 Chi gioca adesso</div>
+                <div class="today-date">Scegli il nome per ogni visore: vale dalla partita successiva e viene salvato con il punteggio.</div>
+                <div id="stations"></div>
+            </div>
+        </div>
+
+        <div class="refresh-info">
+            ⟳ Aggiornamento automatico ogni 5 secondi
+        </div>
+    </div>
+
+    <script>
+        let scores = [];
+        let currentTab = 'live';
+
+        // Ottieni la data di oggi in formato YYYY-MM-DD
+        function getTodayDate() {
+            const today = new Date();
+            return today.toISOString().split('T')[0];
+        }
+
+        // Formatta la data in formato leggibile
+        function formatDate(dateString) {
+            const date = new Date(dateString + 'T00:00:00');
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            return date.toLocaleDateString('it-IT', options);
+        }
+
+        // Filtra i punteggi di oggi
+        function getTodayScores() {
+            const today = getTodayDate();
+            return scores.filter(score => score.date === today);
+        }
+
+
+
+        // ---- In gioco adesso ----
+        async function loadLive() {
+            const box = document.getElementById('liveList');
+            try {
+                const r = await fetch(SB_URL + '/rest/v1/proloco_players?select=station,name,playing,live_score,live_streak,live_multiplier,time_left,best_streak,live_at&order=station.asc', { headers: { apikey: SB_KEY } });
+                if (!r.ok) throw new Error(r.status);
+                const rows = await r.json();
+                const now = Date.now();
+                const m = rows.find(x => x.station === 5);
+                const rm = document.getElementById('row5');
+                if (rm) rm.style.display = (m && m.playing && (now - new Date(m.live_at).getTime()) < 12000) ? 'flex' : 'none';
+                box.innerHTML = rows.filter(x => x.station !== 5 || (x.playing && (now - new Date(x.live_at).getTime()) < 12000)).map(x => {
+                    const fresh = x.playing && (now - new Date(x.live_at).getTime()) < 12000;
+                    return '<div class="lv' + (fresh ? '' : ' off') + '"><div class="n"><span class="dot"></span>' + esc(x.name) + ' <small>(postazione ' + x.station + ')</small></div>' +
+                        '<div class="p">' + (fresh || x.live_score ? x.live_score : 0) + '</div>' +
+                        '<div class="m">' + (fresh ? 'in gioco' : 'ultima partita') + ' &middot; serie massima <b>' + x.best_streak + '</b> &middot; ora x' + (fresh ? x.live_multiplier : '-') + '</div>' +
+                        '<div class="t">' + (fresh ? 'tempo ' + x.time_left + ' s' : '') + '</div></div>';
+                }).join('') || '<div class="empty-state">Nessuna postazione configurata.</div>';
+            } catch (e) { box.innerHTML = '<div class="empty-state">Connessione non disponibile.</div>'; }
+        }
+        window.addEventListener('load', () => { loadLive(); setInterval(loadLive, 2000); });
+
+        // ---- Giocatori per postazione ----
+        const STATIONS = 5;   // 5 = Quest 2 master, visibile solo se attivo
+        let masterActive = false;
+        async function loadStations() {
+            const box = document.getElementById('stations');
+            let names = {};
+            try {
+                const r = await fetch(SB_URL + '/rest/v1/proloco_players?select=station,name', { headers: { apikey: SB_KEY } });
+                if (r.ok) (await r.json()).forEach(x => names[x.station] = x.name);
+            } catch (e) {}
+            if (box.dataset.built) { // aggiorna solo i campi non in modifica
+                for (let i = 1; i <= STATIONS; i++) { const el = document.getElementById('st' + i); if (el && document.activeElement !== el && names[i]) el.value = names[i]; }
+                return;
+            }
+            box.dataset.built = '1';
+            box.innerHTML = Array.from({length: STATIONS}, (_, k) => k + 1).map(i =>
+                '<div class="station" id="row' + i + '"' + (i === 5 ? ' style="display:none"' : '') + '><b>' + (i === 5 ? 'Master' : 'Postazione ' + i) + '</b><input id="st' + i + '" maxlength="16" placeholder="Nome giocatore" value="' + esc(names[i] || '') + '">' +
+                '<button onclick="saveStation(' + i + ')">Salva</button><span class="ok" id="ok' + i + '"></span></div>').join('');
+        }
+        async function saveStation(i) {
+            const el = document.getElementById('st' + i), ok = document.getElementById('ok' + i);
+            const name = el.value.trim().slice(0, 16);
+            if (name.length < 2) { ok.textContent = '✗'; return; }
+            const r = await fetch(SB_URL + '/rest/v1/proloco_players?on_conflict=station', {
+                method: 'POST',
+                headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+                body: JSON.stringify({ station: i, name: name, updated_at: new Date().toISOString() })
+            });
+            ok.textContent = r.ok ? '✓' : '✗';
+            if (r.ok) setTimeout(() => ok.textContent = '', 2500);
+        }
+        window.addEventListener('load', () => { loadStations(); setInterval(loadStations, 10000); });
+
+        const SB_URL = 'https://zlqfujpqrdgvmwdjlhgw.supabase.co';
+        const SB_KEY = 'sb_publishable_NBzEGOBQX-QNPCjxwGGzHA_ZZWy5qOB'; // chiave pubblica: solo lettura (RLS)
+
+        function esc(t) {
+            return String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        }
+
+        // Carica i punteggi da Supabase
+        async function loadScores() {
+            document.getElementById('todayDate').textContent = formatDate(getTodayDate());
+            try {
+                const r = await fetch(SB_URL + '/rest/v1/proloco_scores?select=name,score,wave,played_on&order=score.desc&limit=200',
+                    { headers: { apikey: SB_KEY } });
+                if (!r.ok) throw new Error(r.status);
+                const rows = await r.json();
+                scores = rows.map(x => ({ name: x.name, score: x.score, wave: x.wave, date: x.played_on }));
+                renderScores();
+            } catch (e) {
+                console.warn('Classifica non raggiungibile', e);
+            }
+        }
+
+        // Cambia tab
+        function switchTab(tab) {
+            currentTab = tab;
+
+            // Aggiorna i bottoni dei tab
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+
+            // Aggiorna le sezioni
+            document.querySelectorAll('.scoreboard-section').forEach(s => s.classList.remove('active'));
+            const id = { live: 'liveSection', today: 'todaySection', global: 'globalSection', players: 'playersSection' }[tab];
+            document.getElementById(id).classList.add('active');
+        }
+
+        // Renderizza una lista di punteggi
+        function renderScoreList(scoreArray, listElementId, isGlobalList = false) {
+            const scoreList = document.getElementById(listElementId);
+
+            if (scoreArray.length === 0) {
+                const message = isGlobalList
+                    ? 'Nessun punteggio registrato.<br>🚀'
+                    : 'Nessun punteggio registrato oggi.<br>🚀';
+                scoreList.innerHTML = `<div class="empty-state">${message}</div>`;
+                return;
+            }
+
+            // Ordina la copia dell'array
+            const sortedScores = [...scoreArray].sort((a, b) => b.score - a.score);
+
+            scoreList.innerHTML = sortedScores.map((item, displayIndex) => {
+                const posClass = displayIndex === 0 ? 'position-1' : displayIndex === 1 ? 'position-2' : displayIndex === 2 ? 'position-3' : '';
+                const medal = displayIndex === 0 ? '🥇' : displayIndex === 1 ? '🥈' : displayIndex === 2 ? '🥉' : '';
+
+                return `
+                    <div class="score-item">
+                        <div class="position ${posClass}">${medal} ${displayIndex + 1}</div>
+                        <div>${esc(item.name)}</div>
+                        <div style="font-weight: bold; font-size: 1.2em;">${item.score.toLocaleString()}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Renderizza tutte le liste dei punteggi
+        function renderScores() {
+            const todayScores = getTodayScores();
+            renderScoreList(todayScores, 'todayScoreList', false);
+            renderScoreList(scores, 'globalScoreList', true);
+        }
+
+        // Funzione per tornare indietro
+        function goBack() {
+            window.history.back();
+        }
+
+        // Carica i punteggi all'avvio
+        loadScores();
+
+        // Aggiornamento automatico ogni 5 secondi
+        setInterval(loadScores, 15000);
+    </script>
+</body>
+</html>
